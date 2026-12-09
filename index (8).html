@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10091e">
+<title>#Yegaers — закрытое сообщество</title>
+<style>
+  :root { --bg:#10091e; --card:rgba(255,255,255,.045); --line:rgba(255,255,255,.11); --fg:#f3eefc; --dim:#a99cc4; --a1:#8b5cf6; --a2:#c084fc; --err:#ff5d73; --r:18px; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; min-height:100vh; color:var(--fg); background:var(--bg); font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; line-height:1.55; }
+  /* фон вынесен в fixed-слой: background-attachment:fixed ломает прокрутку на мобильных браузерах */
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background-image:radial-gradient(900px 500px at 85% -10%,rgba(139,92,246,.28),transparent 60%),radial-gradient(700px 500px at -10% 40%,rgba(192,132,252,.14),transparent 60%); }
+  [hidden] { display:none !important; }
+  h1,h2,h3 { margin:0; line-height:1.15; }
+  button,input,textarea,select { font:inherit; color:inherit; }
+  button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible { outline:2px solid var(--a2); outline-offset:2px; }
+  .grad { background:linear-gradient(120deg,var(--a1),var(--a2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .btn { border:0; border-radius:999px; padding:11px 22px; cursor:pointer; font-weight:600; background:linear-gradient(120deg,var(--a1),var(--a2)); color:#14082b; transition:transform .15s, box-shadow .15s; }
+  .btn:hover { transform:translateY(-1px); box-shadow:0 8px 28px rgba(139,92,246,.45); }
+  .btn.ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  .btn.ghost:hover { box-shadow:none; border-color:var(--a2); }
+  input,textarea,select { width:100%; background:rgba(0,0,0,.35); border:1px solid var(--line); border-radius:12px; padding:11px 14px; }
+  textarea { min-height:110px; resize:vertical; }
+  select option { background:#1a1030; }
+
+  /* ---------- экран блокировки ---------- */
+  #lock { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:16px; background:var(--bg);
+    background-image:radial-gradient(700px 480px at 50% 0%,rgba(139,92,246,.35),transparent 65%); transition:opacity .6s ease; }
+  #lock.fade { opacity:0; pointer-events:none; }
+  .lock-box { width:100%; max-width:400px; padding:34px 26px; text-align:center; background:var(--card); border:1px solid var(--line); border-radius:24px; backdrop-filter:blur(14px); box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  .lock-box .logo { font-size:2rem; font-weight:800; margin-bottom:6px; }
+  .lock-box h1 { font-size:1.15rem; letter-spacing:.14em; color:var(--dim); font-weight:600; margin-bottom:22px; }
+  .lock-box.shake { animation:shake .45s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 15%{transform:translateX(-12px)} 30%{transform:translateX(10px)} 45%{transform:translateX(-8px)} 60%{transform:translateX(6px)} 75%{transform:translateX(-3px)} }
+  #lockErr { color:var(--err); min-height:1.5em; margin:12px 0 0; font-weight:600; }
+  .lock-box .btn { width:100%; margin-top:14px; }
+
+  /* ---------- шапка + три полоски ---------- */
+  .top { position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:14px; padding:12px 18px; background:rgba(16,9,30,.72); backdrop-filter:blur(14px); border-bottom:1px solid var(--line); }
+  .burger { width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:var(--card); cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:0; }
+  .burger span { display:block; width:20px; height:2px; background:var(--fg); border-radius:2px; transition:transform .25s, opacity .2s; }
+  .burger[aria-expanded="true"] span:nth-child(1) { transform:translateY(7px) rotate(45deg); }
+  .burger[aria-expanded="true"] span:nth-child(2) { opacity:0; }
+  .burger[aria-expanded="true"] span:nth-child(3) { transform:translateY(-7px) rotate(-45deg); }
+  .brand { font-weight:800; font-size:1.25rem; letter-spacing:.01em; }
+  .top .sp { flex:1; }
+  #clock { color:var(--dim); font-size:.9rem; font-variant-numeric:tabular-nums; }
+
+  /* ---------- выезжающее меню разделов ---------- */
+  #drawerBg { position:fixed; inset:0; z-index:60; background:rgba(8,4,18,.6); backdrop-filter:blur(5px); opacity:0; pointer-events:none; transition:opacity .25s; }
+  #drawerBg.open { opacity:1; pointer-events:auto; }
+  #drawer { position:fixed; top:0; left:0; bottom:0; z-index:70; width:min(320px,86vw); padding:78px 16px 20px; background:#150c28; border-right:1px solid var(--line); transform:translateX(-102%); visibility:hidden; transition:transform .3s ease, visibility .3s; display:flex; flex-direction:column; gap:6px; }
+  #drawer.open { transform:none; visibility:visible; }
+  #drawer .label { color:var(--dim); font-size:.8rem; padding:0 12px 6px; }
+  #drawer button.item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:13px 14px; border:1px solid transparent; border-radius:14px; background:transparent; cursor:pointer; font-size:1rem; }
+  #drawer button.item:hover { background:var(--card); border-color:var(--line); }
+  #drawer .ico { color:var(--a2); width:22px; text-align:center; }
+  #drawer .grow { flex:1; }
+
+  /* ---------- контент ---------- */
+  .wrap { max-width:1000px; margin:0 auto; padding:0 18px 90px; }
+  .hero { padding:64px 0 40px; text-align:center; }
+  .pill { display:inline-block; padding:6px 14px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--dim); font-size:.8rem; letter-spacing:.08em; }
+  .hero h1 { font-size:clamp(2.4rem,9vw,4.4rem); margin:20px 0 14px; font-weight:800; }
+  .hero p { color:var(--dim); max-width:46ch; margin:0 auto; font-size:1.05rem; }
+  .sectitle { margin:30px 0 6px; font-size:1.7rem; font-weight:800; }
+  .subtitle { color:var(--dim); margin:0 0 20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:16px; }
+  .card { text-align:left; padding:24px 22px; border:1px solid var(--line); border-radius:var(--r); background:var(--card); cursor:pointer; transition:border-color .2s, transform .2s, background .2s; }
+  .card:hover { border-color:var(--a2); background:rgba(139,92,246,.1); transform:translateY(-2px); }
+  .card .ico { display:block; font-size:1.4rem; color:var(--a2); margin-bottom:12px; }
+  .card h3 { font-size:1.12rem; margin-bottom:6px; }
+  .card span.d { color:var(--dim); font-size:.92rem; }
+  footer { margin-top:44px; padding-top:20px; border-top:1px solid var(--line); color:var(--dim); font-size:.88rem; text-align:center; }
+  footer a { color:var(--a2); }
+
+  /* ---------- модальные окна ---------- */
+  #overlay { position:fixed; inset:0; z-index:200; background:rgba(8,4,18,.65); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .modal { position:relative; width:100%; max-width:560px; max-height:90vh; max-height:90dvh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:26px 24px; background:#170e2c; border:1px solid var(--line); border-radius:22px; box-shadow:0 24px 70px rgba(0,0,0,.6); }
+  .modal h2 { font-size:1.4rem; margin:0 44px 16px 0; }
+  .modal .x { position:absolute; top:14px; right:14px; width:34px; height:34px; border-radius:50%; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  .modal .x:hover { border-color:var(--a2); }
+  .modal p, .modal li { margin:0 0 10px; color:#ddd3f2; }
+  .modal ol { padding-left:22px; margin:0; }
+  label { display:block; margin:14px 0 5px; font-size:.88rem; color:var(--dim); }
+  .modal form .btn { width:100%; margin-top:20px; }
+
+  .sent { margin-top:18px; padding:14px; border:1px solid var(--a2); border-radius:14px; background:rgba(139,92,246,.1); font-size:.92rem; }
+  .sent .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .modal form .sent .btn { flex:1; width:auto; margin-top:0; text-align:center; text-decoration:none; display:inline-block; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:300; max-width:90vw; padding:12px 18px; border-radius:14px; background:#1d1238; border:1px solid var(--a2); color:var(--fg); font-size:.92rem; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+  @media (max-width:480px) { .hero { padding-top:44px; } #clock { display:none; } }
+  @media (prefers-reduced-motion:reduce) { *{ animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+
+<!-- ЭКРАН БЛОКИРОВКИ. Контент (#app) скрыт, пока пароль не введён верно. -->
+<div id="lock">
+  <div class="lock-box" id="lockBox">
+    <div class="logo grad">#Yegaers.</div>
+    <h1>ДОСТУП ЗАКРЫТ</h1>
+    <input type="password" id="pass" placeholder="введите код" autocomplete="off" autofocus aria-label="Пароль">
+    <button type="button" class="btn" id="enter">Войти</button>
+    <p id="lockErr" role="alert"></p>
+  </div>
+</div>
+
+<!-- ОСНОВНОЙ КОНТЕНТ -->
+<div id="app" hidden>
+  <div class="top">
+    <!-- три полоски: открывают меню разделов -->
+    <button type="button" class="burger" id="burger" aria-label="Меню разделов" aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
+    <div class="brand">#Yegaers<span class="grad">.</span></div>
+    <div class="sp"></div>
+    <div id="clock"></div>
+    <button type="button" class="btn ghost" id="logout">Выйти</button>
+  </div>
+
+  <div id="drawerBg"></div>
+  <nav id="drawer" aria-label="Разделы" aria-hidden="true">
+    <div class="label">Разделы</div>
+    <button type="button" class="item" data-modal="m-rules"><span class="ico">◈</span>Правила</button>
+    <button type="button" class="item" data-modal="m-charter"><span class="ico">⌁</span>Устав</button>
+    <button type="button" class="item" data-modal="m-report"><span class="ico">⚠</span>Пожаловаться</button>
+    <button type="button" class="item" data-modal="m-rank"><span class="ico">✧</span>Заявка на ранг</button>
+    <button type="button" class="item" data-modal="m-callsign"><span class="ico">✎</span>Изменить позывной</button>
+    <div class="grow"></div>
+    <button type="button" class="item" id="logout2"><span class="ico">↩</span>Выйти</button>
+  </nav>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="pill">CLOSED COMMUNITY · ДОПУСК ПОДТВЕРЖДЁН</span>
+      <h1 class="grad">#Yegaers</h1>
+      <p>«Нас не видно, пока мы не решим иначе.»</p>
+    </section>
+
+    <h2 class="sectitle">Разделы</h2>
+    <p class="subtitle">Открой меню слева сверху или выбери карточку.</p>
+    <section class="grid">
+      <button type="button" class="card" data-modal="m-rules"><span class="ico">◈</span><h3>Правила</h3><span class="d">Что можно и что нельзя</span></button>
+      <button type="button" class="card" data-modal="m-charter"><span class="ico">⌁</span><h3>Устав</h3><span class="d">Иерархия и защита</span></button>
+      <button type="button" class="card" data-modal="m-report"><span class="ico">⚠</span><h3>Пожаловаться</h3><span class="d">Жалоба на участника</span></button>
+      <button type="button" class="card" data-modal="m-rank"><span class="ico">✧</span><h3>Заявка на ранг</h3><span class="d">Запрос повышения</span></button>
+      <button type="button" class="card" data-modal="m-callsign"><span class="ico">✎</span><h3>Изменить позывной</h3><span class="d">Смена имени в сообществе</span></button>
+    </section>
+
+    <footer>© #Yegaers · формы открывают черновик в Telegram <a href="https://t.me/CyberZe" target="_blank" rel="noopener">@CyberZe</a>, данные на сайт не отправляются</footer>
+  </main>
+</div>
+
+<!-- МОДАЛЬНЫЕ ОКНА (один размытый оверлей, внутри окна по одному) -->
+<div id="overlay" hidden>
+  <div class="modal" id="m-rules" role="dialog" aria-modal="true" aria-labelledby="t-rules" hidden>
+    <button type="button" class="x" data-close aria-label="Закрыть">✕</button>
+    <h2 id="t-rules">Правила</h2>
+    <ol>
+      <li>Всё, что обсуждается внутри, остаётся внутри. Скриншоты и пересылка запрещены.</li>
+      <li>Уважайте ранги. Спорить с решением старшего можно только через заявку, не в общем чате.</li>
+      <li>Никаких личных данных участников: ни имён, ни адресов, ни фото.</li>
+      <li>Один участник, один позывной. Дубли аккаунтов блокируются.</li>
+      <li>Приглашать новых можно только с разрешения совета.</li>
+      <li>Нарушение правил: предупреждение, затем снижение ранга, затем исключение.</li>
+    </ol>
+  </div>
+
+  <div class="modal" id="m-charter" role="dialog" aria-modal="true" aria-labelledby="t-charter" hidden>
+    <button type="button" class="x" data-close aria-label="Закрыть">✕</button>
+    <h2 id="t-charter">Устав</h2>
+    <p><b>Иерархия.</b> Новичок, Участник, Страж, Совет. Ранг повышается по заявке и решению совета, а не по сроку в сообществе.</p>
+    <p><b>Защита своих.</b> Атака на одного участника считается атакой на всех. Жалобы совет рассматривает в течение трёх суток.</p>
+    <p><b>Закрытость.</b> Доступ выдаётся по коду. Код меняется при подозрении на утечку, о смене сообщают в личных сообщениях.</p>
+    <p><b>Решения.</b> Совет принимает решения большинством. Решение совета обжалованию не подлежит, но участник вправе подать повторную заявку через 30 дней.</p>
+  </div>
+
+  <div class="modal" id="m-report" role="dialog" aria-modal="true" aria-labelledby="t-report" hidden>
+    <button type="button" class="x" data-close aria-label="Закрыть">✕</button>
+    <h2 id="t-report">Пожаловаться</h2>
+    <!-- onsubmit: отменяем обычную отправку, собираем текст и открываем Telegram -->
+    <form onsubmit="return sendForm(event, '⚠ ЖАЛОБА НА УЧАСТНИКА')">
+      <label for="r1">Ваш позывной</label><input id="r1" name="Отправитель" required>
+      <label for="r2">Позывной нарушителя</label><input id="r2" name="Нарушитель" required>
+      <label for="r3">Что произошло</label><textarea id="r3" name="Суть жалобы" required></textarea>
+      <label for="r4">Доказательства (ссылки, время)</label><input id="r4" name="Доказательства">
+      <button type="submit" class="btn">Отправить в Telegram</button>
+    </form>
+  </div>
+
+  <div class="modal" id="m-rank" role="dialog" aria-modal="true" aria-labelledby="t-rank" hidden>
+    <button type="button" class="x" data-close aria-label="Закрыть">✕</button>
+    <h2 id="t-rank">Заявка на ранг</h2>
+    <form onsubmit="return sendForm(event, '⭐ ЗАЯВКА НА РАНГ')">
+      <label for="k1">Ваш позывной</label><input id="k1" name="Позывной" required>
+      <label for="k2">Текущий ранг</label>
+      <select id="k2" name="Текущий ранг"><option>Новичок</option><option>Участник</option><option>Страж</option></select>
+      <label for="k3">Желаемый ранг</label>
+      <select id="k3" name="Желаемый ранг"><option>Участник</option><option>Страж</option><option>Совет</option></select>
+      <label for="k4">Почему вы достойны</label><textarea id="k4" name="Обоснование" required></textarea>
+      <button type="submit" class="btn">Отправить в Telegram</button>
+    </form>
+  </div>
+
+  <div class="modal" id="m-callsign" role="dialog" aria-modal="true" aria-labelledby="t-call" hidden>
+    <button type="button" class="x" data-close aria-label="Закрыть">✕</button>
+    <h2 id="t-call">Изменить позывной</h2>
+    <form onsubmit="return sendForm(event, '✎ СМЕНА ПОЗЫВНОГО')">
+      <label for="c1">Текущий позывной</label><input id="c1" name="Старый позывной" required>
+      <label for="c2">Новый позывной</label><input id="c2" name="Новый позывной" required>
+      <label for="c3">Причина</label><textarea id="c3" name="Причина"></textarea>
+      <button type="submit" class="btn">Отправить в Telegram</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  var SECRET = 'zero';      // пароль лежит в исходнике страницы: это декор, не настоящая защита
+  var TG_USER = 'CyberZe';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var lock = $('lock'), box = $('lockBox'), pass = $('pass'), err = $('lockErr'), app = $('app');
+  var overlay = $('overlay'), burger = $('burger'), drawer = $('drawer'), drawerBg = $('drawerBg');
+
+  /* ---------- БЛОКИРОВКА ---------- */
+  // Ввод приводим к нижнему регистру, поэтому ZERO, Zero и zero подходят одинаково.
+  function tryLogin() {
+    if (pass.value.trim().toLowerCase() === SECRET) {
+      err.textContent = '';
+      lock.classList.add('fade');             // плавно гасим экран блокировки
+      app.hidden = false;                     // показываем основной контент
+      setTimeout(function () { lock.hidden = true; }, 600);
+      pass.value = '';
+    } else {
+      err.textContent = 'НЕВЕРНЫЙ КОД';       // красная надпись
+      pass.value = '';                        // очистка поля
+      box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); // тряска
+      pass.focus();
+    }
+  }
+  $('enter').addEventListener('click', tryLogin);
+  pass.addEventListener('keydown', function (e) { if (e.key === 'Enter') tryLogin(); });
+
+  function logout() {
+    closeModal(); closeDrawer();
+    app.hidden = true; lock.hidden = false;
+    void lock.offsetWidth; lock.classList.remove('fade');
+    err.textContent = ''; pass.focus();
+  }
+  $('logout').addEventListener('click', logout);
+  $('logout2').addEventListener('click', logout);
+
+  /* ---------- ЧАСЫ ---------- */
+  function tick() { $('clock').textContent = new Date().toLocaleTimeString('ru-RU'); }
+  tick(); setInterval(tick, 1000);
+
+  /* ---------- МЕНЮ (три полоски) ---------- */
+  function openDrawer() {
+    drawer.classList.add('open'); drawerBg.classList.add('open');
+    burger.setAttribute('aria-expanded', 'true'); drawer.setAttribute('aria-hidden', 'false');
+  }
+  function closeDrawer() {
+    drawer.classList.remove('open'); drawerBg.classList.remove('open');
+    burger.setAttribute('aria-expanded', 'false'); drawer.setAttribute('aria-hidden', 'true');
+  }
+  burger.addEventListener('click', function () {
+    drawer.classList.contains('open') ? closeDrawer() : openDrawer();
+  });
+  drawerBg.addEventListener('click', closeDrawer);
+
+  /* ---------- МОДАЛКИ ---------- */
+  function closeModal() {
+    overlay.hidden = true;
+    Array.prototype.forEach.call(overlay.querySelectorAll('.modal'), function (m) { m.hidden = true; });
+  }
+  function openModal(id) {
+    closeModal(); closeDrawer();
+    overlay.hidden = false;
+    var m = $(id); m.hidden = false;
+    var f = m.querySelector('input,textarea,select,.x'); if (f) f.focus();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-modal]'), function (b) {
+    b.addEventListener('click', function () { openModal(b.dataset.modal); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
+    b.addEventListener('click', closeModal);
+  });
+  overlay.addEventListener('click', function (e) { if (e.target === overlay) closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); closeDrawer(); } });
+
+  /* ---------- ОТПРАВКА В TELEGRAM ---------- */
+  // Сервера нет: из полей собираем текст и открываем t.me/CyberZe?text=...
+  // Сообщение подставляется как черновик, отправить его нужно вручную в Telegram.
+  // Адрес воркера (см. worker.js). Пока пусто, работает старый режим: открывается чат с черновиком.
+  var ENDPOINT = ''; // FILL: например 'https://yegaers.<аккаунт>.workers.dev'
+
+  window.sendForm = function (e, title) {
+    e.preventDefault();                       // не даём форме перезагрузить страницу
+    var form = e.target, lines = [title, ''];
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (el.name && el.value.trim()) lines.push(el.name + ': ' + el.value.trim());
+    });
+    var text = lines.join('\n');
+    var url = 'https://t.me/' + TG_USER + '?text=' + encodeURIComponent(text);
+
+    // Как в Zero Security: открываем t.me/CyberZe с готовым текстом. Ссылка-<a> надёжнее window.open на телефонах.
+    // Форма очищается, а в окне остаются кнопки «Открыть Telegram» и «Копировать» на случай, если Telegram не открылся.
+    function fallback() {
+      form.reset();
+      var old = form.querySelector('.sent'); if (old) old.remove();
+      var box = document.createElement('div'); box.className = 'sent';
+      var msg = document.createElement('div'); msg.textContent = 'Открываем Telegram — проверь сообщение и нажми «Отправить».';
+      var row = document.createElement('div'); row.className = 'row';
+      var a = document.createElement('a'); a.className = 'btn'; a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Открыть Telegram ↗';
+      var c = document.createElement('button'); c.type = 'button'; c.className = 'btn ghost'; c.textContent = 'Копировать';
+      c.addEventListener('click', function () { copyText(text, function (ok) { msg.textContent = ok ? 'Заявка скопирована. Вставь её в чат @' + TG_USER + '.' : 'Не удалось скопировать, выдели текст вручную.'; }); });
+      row.appendChild(a); row.appendChild(c); box.appendChild(msg); box.appendChild(row); form.appendChild(box);
+      a.click();                              // сам переход, вызванный кликом пользователя по «Отправить»
+    }
+    if (!ENDPOINT) { fallback(); return false; }
+
+    // Основной путь: заявка уходит на воркер, он отправляет её ботом в личку @CyberZe
+    var btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) })
+      .then(function (r) { if (!r.ok) throw new Error('bad status'); form.reset(); closeModal(); toast('Заявка отправлена @' + TG_USER + '.'); })
+      .catch(fallback)
+      .then(function () { btn.disabled = false; });
+    return false;
+  };
+
+  function copyText(text, done) {
+    function legacy() {
+      var ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta); ta.select(); var ok = false;
+      try { ok = document.execCommand('copy'); } catch (x) {}
+      ta.remove(); done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, legacy);
+    else legacy();
+  }
+
+  var toastT;
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 5000);
+  }
+})();
+</script>
+</body>
+</html>
